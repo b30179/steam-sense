@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SteamSense · 游戏智能雷达</title>
+<style>
+:root {
+  --bg: #0f0f23;
+  --card: rgba(26, 26, 46, 0.85);
+  --border: rgba(167, 139, 250, 0.15);
+  --purple: #a78bfa;
+  --cyan: #22d3ee;
+  --green: #4ade80;
+  --red: #f87171;
+  --yellow: #fbbf24;
+  --text: #e0e0e0;
+  --muted: #888;
+  --glow: 0 0 20px rgba(167, 139, 250, 0.3);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+  color: var(--text); min-height: 100vh; line-height: 1.6;
+}
+.glow-text {
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+
+.tab-nav {
+  display: flex; gap: 4px; justify-content: center; margin-bottom: 32px;
+  background: var(--card); border-radius: 12px; padding: 6px;
+  border: 1px solid var(--border); backdrop-filter: blur(10px);
+}
+.tab-btn {
+  padding: 12px 28px; border: none; background: transparent;
+  color: var(--muted); border-radius: 8px; cursor: pointer;
+  font-size: 15px; font-weight: 600; transition: all 0.3s; position: relative;
+}
+.tab-btn:hover { color: var(--purple); }
+.tab-btn.active {
+  background: linear-gradient(135deg, rgba(167,139,250,0.2), rgba(34,211,238,0.1));
+  color: var(--purple); box-shadow: var(--glow);
+}
+.panel { display: none; animation: fadeIn 0.4s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 24px; margin-bottom: 16px;
+  backdrop-filter: blur(10px); transition: transform 0.2s, border-color 0.2s;
+}
+.card:hover { border-color: rgba(167,139,250,0.4); }
+.card-title { font-size: 18px; color: var(--purple); font-weight: 700; margin-bottom: 12px; }
+
+input, textarea {
+  width: 100%; padding: 14px 18px; background: rgba(15,15,35,0.8);
+  border: 1px solid #333; border-radius: 10px; color: var(--text);
+  font-size: 16px; transition: all 0.3s; outline: none; font-family: inherit;
+}
+input:focus, textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(167,139,250,0.15); }
+textarea { resize: vertical; min-height: 100px; }
+
+.btn {
+  padding: 12px 32px; border: none; border-radius: 10px; font-size: 16px;
+  font-weight: 700; cursor: pointer; transition: all 0.3s;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--purple), #7c3aed);
+  color: #fff; box-shadow: 0 4px 20px rgba(167,139,250,0.3);
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(167,139,250,0.4); }
+.btn-cyan {
+  background: linear-gradient(135deg, var(--cyan), #0891b2);
+  color: #000; box-shadow: 0 4px 20px rgba(34,211,238,0.2);
+}
+.btn-cyan:hover { transform: translateY(-2px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+
+.search-dropdown {
+  position: absolute; z-index: 100; width: 100%; background: #1a1a2e;
+  border: 1px solid var(--border); border-radius: 0 0 10px 10px;
+  max-height: 300px; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.search-item {
+  padding: 10px 16px; cursor: pointer; transition: background 0.2s;
+  display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.search-item:hover { background: rgba(167,139,250,0.1); }
+.search-item img { width: 32px; height: 32px; border-radius: 4px; object-fit: cover; }
+
+.game-header { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.game-header img { width: 460px; border-radius: 12px; border: 2px solid var(--border); max-width: 100%; }
+.game-meta { flex: 1; min-width: 250px; }
+
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 20px 0; }
+.metric-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px; transition: transform 0.2s;
+}
+.metric-card:hover { transform: translateY(-3px); border-color: var(--purple); }
+.metric-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.metric-value { font-size: 26px; font-weight: 800; }
+
+/* ===== 价格面板 ===== */
+.price-block { display: flex; align-items: baseline; gap: 10px; }
+.price-current { font-size: 32px; font-weight: 900; color: var(--red); }
+.price-original { font-size: 18px; color: #666; text-decoration: line-through; }
+.discount-badge {
+  background: linear-gradient(135deg, var(--green), var(--cyan));
+  color: #000; padding: 4px 12px; border-radius: 20px;
+  font-weight: 800; font-size: 14px;
+}
+
+/* ===== 进度条 ===== */
+.progress-bar { height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; margin: 6px 0; }
+.progress-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+.progress-fill.green { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+.progress-fill.red { background: linear-gradient(90deg, #fbbf24, var(--red)); }
+.rating-percent { font-size: 48px; font-weight: 900; }
+.rating-percent.green { color: var(--green); }
+.rating-percent.yellow { color: var(--yellow); }
+
+/* ===== 对比维度列表 ===== */
+.dimension-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; margin: 6px 0; border-radius: 8px;
+}
+.dimension-item.praise { background: rgba(74,222,128,0.06); border-left: 3px solid var(--green); }
+.dimension-item.complaint { background: rgba(248,113,113,0.06); border-left: 3px solid var(--red); }
+.badge {
+  padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
+}
+.badge.green { background: var(--green); color: #000; }
+.badge.red { background: var(--red); color: #000; }
+.badge.yellow { background: var(--yellow); color: #000; }
+.badge.purple { background: var(--purple); color: #000; }
+.severity { font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+.severity.high { background: #dc2626; color: #fff; }
+.severity.medium { background: var(--yellow); color: #000; }
+
+/* ===== 评论卡片 ===== */
+.review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.review-card {
+  padding: 16px; border-radius: 10px; font-size: 14px; line-height: 1.7;
+  background: rgba(26,26,46,0.6);
+}
+.review-card.positive { border-left: 4px solid var(--green); }
+.review-card.negative { border-left: 4px solid var(--red); }
+.review-card .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
+.review-card .tag.good { background: var(--green); color: #000; }
+.review-card .tag.bad { background: var(--red); color: #000; }
+
+/* ===== 推荐卡片 ===== */
+.rec-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px; margin-bottom: 14px;
+  transition: all 0.3s; overflow: visible;
+}
+.rec-header { overflow: visible; position: relative; }
+.rec-card:hover {
+  transform: scale(1.02);
+  border-color: var(--purple);
+  box-shadow: 0 8px 40px rgba(167,139,250,0.2);
+}
+.rec-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.rec-name { font-size: 20px; font-weight: 700; color: var(--purple); }
+.rec-score { font-size: 14px; color: var(--cyan); font-weight: 600; }
+.rec-reason { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.rec-name { cursor: pointer; }
+.rec-name:hover { color: #fff; }
+.game-tooltip img { width: 100%; border-radius: 8px; margin-bottom: 10px; }
+.game-tooltip .tt-desc { font-size: 13px; color: #aaa; line-height: 1.7; }
+.game-tooltip .tt-genres { margin-top: 6px; }
+.game-tooltip .tt-genres span {
+  display: inline-block; padding: 2px 8px; margin: 2px;
+  background: rgba(167,139,250,0.15); border-radius: 4px;
+  font-size: 11px; color: #a78bfa;
+}
+
+/* ===== VS 布局 ===== */
+.vs-header { display: flex; align-items: center; justify-content: center; gap: 30px; margin: 30px 0; }
+.vs-game { font-size: 26px; font-weight: 800; }
+.vs-game.a { color: var(--purple); }
+.vs-game.b { color: var(--cyan); }
+.vs-badge {
+  font-size: 48px; font-weight: 900;
+  background: linear-gradient(135deg, var(--purple), var(--red));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: pulse 1.5s ease infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.1); } }
+
+.verdict-box {
+  background: linear-gradient(135deg, rgba(167,139,250,0.12), rgba(34,211,238,0.08));
+  border: 1px solid rgba(167,139,250,0.25);
+  border-radius: 14px; padding: 24px; margin-bottom: 24px;
+}
+.verdict-title { font-size: 20px; color: var(--purple); font-weight: 700; margin-bottom: 12px; }
+.verdict-summary { color: #ccc; line-height: 1.9; margin-bottom: 12px; }
+.verdict-suggestion { color: var(--purple); font-weight: 600; }
+
+/* ===== 对比表 ===== */
+.compare-table { width: 100%; border-collapse: collapse; margin: 16px 0; border-radius: 12px; overflow: hidden; }
+.compare-table th {
+  padding: 14px; text-align: left; background: rgba(167,139,250,0.08);
+  color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+}
+.compare-table td { padding: 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.compare-table .highlight { color: var(--green); font-weight: 700; }
+
+/* ===== 加载动画 ===== */
+.loading {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 40px; color: var(--purple); font-size: 16px;
+}
+.spinner {
+  width: 24px; height: 24px; border: 3px solid rgba(167,139,250,0.2);
+  border-top-color: var(--purple); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== 偏好标签 ===== */
+.pref-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pref-tag {
+  padding: 6px 14px; background: rgba(167,139,250,0.1);
+  border: 1px solid rgba(167,139,250,0.2); border-radius: 20px;
+  font-size: 13px; color: var(--purple); cursor: default;
+}
+
+/* ===== Footer ===== */
+footer { text-align: center; color: #444; margin-top: 48px; padding: 24px; border-top: 1px solid rgba(255,255,255,0.03); font-size: 12px; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 768px) {
+  .game-header { flex-direction: column; }
+  .game-header img { width: 100%; }
+  .review-grid { grid-template-columns: 1fr; }
+  .vs-header { flex-direction: column; gap: 12px; }
+  .tab-btn { padding: 10px 16px; font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- ===== Tab 导航 ===== -->
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('analyze')">🔍 单游戏分析</button>
+  <button class="tab-btn" onclick="switchTab('recommend')">🤖 AI 推荐</button>
+  <button class="tab-btn" onclick="switchTab('compare')">⚔️ 对比 PK</button>
+</nav>
+
+<!-- ================================================================ -->
+<!-- Tab 1: 单游戏分析 -->
+<!-- ================================================================ -->
+<div id="panel-analyze" class="panel active">
+  <!-- 搜索栏 -->
+  <div class="card" style="position:relative">
+    <input type="text" id="search-input" placeholder="🔍  输入游戏名称搜索（支持中文/英文）..."
+           autocomplete="off" oninput="debounceSearch()" onfocus="this.select()">
+    <div id="search-results" class="search-dropdown" style="display:none"></div>
+  </div>
+
+  <!-- 分析结果区 (动态填充) -->
+  <div id="analyze-content"></div>
+</div>
+
+<!-- ================================================================ -->
+<!-- Tab 2: AI 推荐 -->
+<!-- ================================================================ -->
+<div id="panel-recommend" class="panel">
+  <div class="card">
+    <div class="card-title">🎯 描述你想要的游戏</div>
+    <textarea id="rec-input" placeholder="例如：我想找一个像黑神话的国产动作游戏，难度低，100以内，能联机&#10;例如：类似星露谷物语的农场经营游戏，像素风，能多人联机&#10;例如：恐怖生存类，单人，氛围好的独立游戏"></textarea>
+    <button class="btn btn-primary" onclick="doRecommend()" style="margin-top:12px">
+      🚀 AI 智能推荐
+    </button>
+  </div>
+
+  <!-- 偏好解析区 -->
+  <div id="rec-prefs"></div>
+
+  <!-- 推荐结果列表 -->
+  <div id="rec-results"></div>
+</div>
+
+<!-- ================================================================ -->
+<!-- Tab 3: 对比 PK -->
+<!-- ================================================================ -->
+<div id="panel-compare" class="panel">
+  <div class="card">
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:start">
+      <div style="position:relative">
+        <input type="text" id="compare-a-input" placeholder="🅰️  游戏A 名称..."
+               autocomplete="off" oninput="debounceSearchA()">
+        <div id="search-results-a" class="search-dropdown" style="display:none"></div>
+      </div>
+      <div class="vs-badge" style="margin-top:8px">VS</div>
+      <div style="position:relative">
+        <input type="text" id="compare-b-input" placeholder="🅱️  游戏B 名称..."
+               autocomplete="off" oninput="debounceSearchB()">
+        <div id="search-results-b" class="search-dropdown" style="display:none"></div>
+      </div>
+    </div>
+    <button class="btn btn-cyan" onclick="doCompare()" style="margin-top:14px" id="compare-btn" disabled>
+      ⚔️ 开始对比
+    </button>
+  </div>
+
+  <!-- 对比结果区 -->
+  <div id="compare-content"></div>
+</div>
+
+<div id="global-tooltip" style="display:none;position:fixed;z-index:99999;width:340px;background:#1a1a2e;border:1px solid rgba(167,139,250,0.4);border-radius:12px;padding:16px;box-shadow:0 8px 40px rgba(0,0,0,0.6);pointer-events:none"></div>
+<footer>🚀 SteamSense · 数据来源 Steam 公开 API · 无 Key 调用 · Made with ❤️</footer>
+
+</div><!-- /container -->
+
+<!-- ===== 核心 JS ===== -->
+<script>
+const API = '';  // 同源 API
+
+// ===================== Tab 切换 =====================
+function switchTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ===================== 搜索相关 =====================
+let searchTimer;
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  const q = document.getElementById('search-input').value;
+  if (q.length < 2) { document.getElementById('search-results').style.display = 'none'; return; }
+  searchTimer = setTimeout(() => searchGames(q, 'search-results', selectGame), 300);
+}
+
+async function searchGames(q, resultDivId, callback) {
+  const div = document.getElementById(resultDivId);
+  div.style.display = 'block';
+  div.innerHTML = '<div class="loading"><div class="spinner"></div>搜索中...</div>';
+  try {
+    const res = await fetch(API + '/api/search?q=' + encodeURIComponent(q));
+    const data = await res.json();
+    if (!data || data.length === 0) {
+      div.innerHTML = '<div style="padding:12px;color:#888">未找到游戏</div>';
+      return;
+    }
+    div.innerHTML = data.map(g =>
+      `<div class="search-item" onclick="event.stopPropagation();${callback.name}(${g.appid},'${esc(g.name)}','${esc(g.logo)}')">
+        ${g.logo ? '<img src="'+esc(g.logo)+'" onerror="this.style.display=\'none\'">' : ''}
+        <span class="name">${esc(g.name)}</span>
+        <span class="appid">ID:${g.appid}</span>
+      </div>`
+    ).join('');
+  } catch(e) {
+    div.innerHTML = '<div style="padding:12px;color:#f87171">搜索失败: ' + e.message + '</div>';
+  }
+}
+
+function esc(s) { return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
+
+// 点击外部关闭下拉
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#search-input')) document.getElementById('search-results').style.display = 'none';
+  if (!e.target.closest('#compare-a-input')) document.getElementById('search-results-a').style.display = 'none';
+  if (!e.target.closest('#compare-b-input')) document.getElementById('search-results-b').style.display = 'none';
+});
+
+// ===================== Tab 1: 游戏分析 =====================
+function selectGame(appid, name, logo) {
+  document.getElementById('search-input').value = name;
+  document.getElementById('search-results').style.display = 'none';
+  analyzeGame(appid);
+}
+
+async function analyzeGame(appid) {
+  const content = document.getElementById('analyze-content');
+  content.innerHTML = '<div class="loading"><div class="spinner"></div>正在获取 Steam 数据 + 评论分析...</div>';
+
+  try {
+    const res = await fetch(API + '/api/report?appid=' + appid);
+    if (!res.ok) throw new Error('分析失败: ' + res.status);
+    const html = await res.text();
+    content.innerHTML = html;
+    // 重新执行 plotly 脚本
+    const scripts = content.querySelectorAll('script');
+    scripts.forEach(s => { const ns = document.createElement('script'); ns.textContent = s.textContent; s.replaceWith(ns); });
+  } catch(e) {
+    content.innerHTML = '<div class="card" style="color:#f87171">分析失败: ' + e.message + '</div>';
+  }
+}
+
+// ===================== Tab 2: AI 推荐 =====================
+async function doRecommend() {
+  const desc = document.getElementById('rec-input').value.trim();
+  if (!desc) return;
+
+  document.getElementById('rec-prefs').innerHTML = '';
+  document.getElementById('rec-results').innerHTML = '<div class="loading"><div class="spinner"></div>AI 正在分析你的偏好并搜索匹配游戏...</div>';
+
+  try {
+    const res = await fetch(API + '/api/recommend', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({description: desc})
+    });
+    const data = await res.json();
+
+    // 偏好标签
+    const prefs = data.preferences || {};
+    const prefsHtml = Object.entries(prefs)
+      .filter(([k]) => !['raw_description','note','error','raw_text'].includes(k) && prefs[k])
+      .map(([k,v]) => `<span class="pref-tag">${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}</span>`)
+      .join('');
+
+    document.getElementById('rec-prefs').innerHTML = prefsHtml
+      ? `<div class="card"><div class="card-title">🎯 偏好解析</div><div class="pref-tags">${prefsHtml}</div></div>`
+      : (prefs.note ? `<div class="card" style="color:#fbbf24">⚠️ ${prefs.note}</div>` : '');
+
+    // 推荐列表
+    const recs = data.recommendations || [];
+    document.getElementById('rec-results').innerHTML = recs.length === 0
+      ? '<div class="card" style="color:#888">未找到匹配推荐</div>'
+      : '<div class="card-title" style="margin-top:12px">📋 推荐结果 (' + recs.length + '款)</div>'
+        + recs.map(r => `
+          <div class="rec-card">
+            <div class="rec-header">
+              <span class="rec-name" data-img="${esc(r.header_image||'')}" data-desc="${esc((r.description||'').substring(0,200))}" data-genres="${esc((r.genres||[]).join(','))}" onmouseenter="showTooltip(event,this)" onmouseleave="hideTooltip()">🎮 ${esc(r.name)}</span>
+              <span>💰 <span style="color:${r.price==='免费'?'#4ade80':'#f87171'}">${esc(r.price||'未知')}</span></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="flex:1"><div class="progress-bar"><div class="progress-fill green" style="width:${r.score||0}%"></div></div></div>
+              <span class="rec-score">匹配度 ${r.score||0}/100</span>
+            </div>
+            <div class="rec-reason">💡 ${esc(r.reason || '暂无理由')}</div>
+          </div>
+        `).join('');
+  } catch(e) {
+    document.getElementById('rec-results').innerHTML = '<div class="card" style="color:#f87171">推荐失败: ' + e.message + '</div>';
+  }
+}
+
+// ===================== Tab 3: 对比 PK =====================
+let selA = null, selB = null;
+
+function debounceSearchA() {
+  clearTimeout(this._ta);
+  const q = document.getElementById('compare-a-input').value;
+  if (q.length < 2) { document.getElementById('search-results-a').style.display = 'none'; return; }
+  this._ta = setTimeout(() => searchGames(q, 'search-results-a', pickA), 300);
+}
+function debounceSearchB() {
+  clearTimeout(this._tb);
+  const q = document.getElementById('compare-b-input').value;
+  if (q.length < 2) { document.getElementById('search-results-b').style.display = 'none'; return; }
+  this._tb = setTimeout(() => searchGames(q, 'search-results-b', pickB), 300);
+}
+
+function pickA(appid, name) { selA = appid; document.getElementById('compare-a-input').value = name; document.getElementById('search-results-a').style.display = 'none'; checkCompareReady(); }
+function pickB(appid, name) { selB = appid; document.getElementById('compare-b-input').value = name; document.getElementById('search-results-b').style.display = 'none'; checkCompareReady(); }
+function checkCompareReady() { document.getElementById('compare-btn').disabled = !(selA && selB); }
+
+// ===================== 全局浮动 Tooltip =====================
+function showTooltip(e, el) {
+  try {
+    var tt = document.getElementById('global-tooltip');
+    var img = el.dataset.img || '';
+    var desc = el.dataset.desc || '';
+    var genres = el.dataset.genres || '';
+    var h = '';
+    if (img) h += '<img src=\"' + img + '\" style=\"width:100%;border-radius:8px;margin-bottom:10px\" onerror=\"this.style.display=\"none\"\">';
+    if (desc) h += '<div style=\"font-size:13px;color:#aaa;line-height:1.7;margin-bottom:8px\">' + desc + '</div>';
+    if (genres) {
+      h += '<div>';
+      genres.split(',').filter(Boolean).forEach(function(g) {
+        h += '<span style=\"display:inline-block;padding:2px 8px;margin:2px;background:rgba(167,139,250,0.15);border-radius:4px;font-size:11px;color:#a78bfa\">' + g + '</span>';
+      });
+      h += '</div>';
+    }
+    tt.innerHTML = h || '<div style=\"color:#888\">暂无详情</div>';
+    tt.style.display = 'block';
+    var x = e.clientX + 16, y = e.clientY - 20;
+    if (x + 360 > window.innerWidth) x = e.clientX - 360;
+    if (y + 220 > window.innerHeight) y = window.innerHeight - 240;
+    tt.style.left = x + 'px';
+    tt.style.top = y + 'px';
+  } catch(err) { console.error('tooltip:', err); }
+}
+function hideTooltip() {
+  var tt = document.getElementById('global-tooltip');
+  if (tt) tt.style.display = 'none';
+}
+
+async function doCompare() {
+  if (!selA || !selB) return;
+  const content = document.getElementById('compare-content');
+  content.innerHTML = '<div class="loading"><div class="spinner"></div>正在对比分析两款游戏...</div>';
+
+  try {
+    const res = await fetch(API + '/api/compare-report?appid1=' + selA + '&appid2=' + selB);
+    if (!res.ok) throw new Error('对比失败: ' + res.status);
+    const html = await res.text();
+    content.innerHTML = html;
+    const scripts = content.querySelectorAll('script');
+    scripts.forEach(s => { const ns = document.createElement('script'); ns.textContent = s.textContent; s.replaceWith(ns); });
+  } catch(e) {
+    content.innerHTML = '<div class="card" style="color:#f87171">对比失败: ' + e.message + '</div>';
+  }
+}
+</script>
+
+</body>
+</html>
