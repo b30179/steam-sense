@@ -2,11 +2,22 @@
 
 输入自然语言偏好，查看游戏推荐、单款分析和两款对比。实时模式使用 Steam 数据，模型负责提取评论维度、整理偏好并解释推荐理由。
 
-[在线体验](https://b30179.github.io/steam-sense/) · [离线体验](#离线体验) · [界面展示](#界面展示) · [实时运行](#实时运行) · [实现与测试](#实现与测试)
+[看推荐结果](https://b30179.github.io/steam-sense/#recommend) · [看单款分析](https://b30179.github.io/steam-sense/#analyze) · [看两款对比](https://b30179.github.io/steam-sense/#compare) · [离线体验](#离线体验) · [界面展示](#界面展示) · [实时运行](#实时运行) · [实现与测试](#实现与测试)
 
 [![SteamSense 离线演示，参考作品和候选分开](docs/showcase/offline-recommendation.png)](docs/showcase/offline-recommendation.png)
 
 <sub>离线演示实拍。P5R 单列为参考基准，候选展示匹配理由。</sub>
+
+## 从一句偏好到选游戏
+
+以「找一款类似 P5R 的剧情 JRPG」为例。推荐页把 P5R 单列为参考作品，并分开展示「剧情 JRPG、回合制、日程管理」这组偏好和候选理由。
+
+| 候选 | 怎么选 |
+| --- | --- |
+| **女神异闻录 3 Reload** | 想保留相近的回合制战斗、日程安排和同伴养成，可以先看这款。 |
+| **暗喻幻想：ReFantazio** | 想保留回合制和日程规划，又想换成奇幻题材，可以看这款。 |
+
+示例结果使用固定数据，匹配分数用于演示界面。 [打开推荐样例](https://b30179.github.io/steam-sense/#recommend) · [直接对比两款游戏](https://b30179.github.io/steam-sense/#compare)
 
 ## 离线体验
 

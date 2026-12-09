@@ -547,32 +547,50 @@ async function doCompare() {
 if (demoMode) {
   document.getElementById('demo-banner').hidden = false;
   document.getElementById('mode-footer').textContent = 'SteamSense · 离线示例数据';
-  document.getElementById('demo-recommend').onclick = () => {
-    switchTab('recommend');
-    document.getElementById('rec-input').value = '找一款类似 P5R 的剧情 JRPG';
-    doRecommend();
-  };
-  document.getElementById('demo-analyze').onclick = async () => {
-    switchTab('analyze');
-    try {
-      const game = (await demoReady).games[1];
-      selectGame(game.appid, game.name, '');
-    } catch (error) {
-      document.getElementById('analyze-content').textContent = error.message;
-    }
-  };
-  document.getElementById('demo-compare').onclick = async () => {
-    switchTab('compare');
-    try {
-      const [, first, second] = (await demoReady).games;
-      pickA(first.appid, first.name);
-      pickB(second.appid, second.name);
-      doCompare();
-    } catch (error) {
-      document.getElementById('compare-content').textContent = error.message;
-    }
-  };
-  if (pagesDemo) document.getElementById('demo-recommend').click();
+  const presets = new Map([
+    ['recommend', () => {
+      switchTab('recommend');
+      document.getElementById('rec-input').value = '找一款类似 P5R 的剧情 JRPG';
+      doRecommend();
+    }],
+    ['analyze', async () => {
+      switchTab('analyze');
+      try {
+        const game = (await demoReady).games[1];
+        selectGame(game.appid, game.name, '');
+      } catch (error) {
+        document.getElementById('analyze-content').textContent = error.message;
+      }
+    }],
+    ['compare', async () => {
+      switchTab('compare');
+      try {
+        const [, first, second] = (await demoReady).games;
+        pickA(first.appid, first.name);
+        pickB(second.appid, second.name);
+        doCompare();
+      } catch (error) {
+        document.getElementById('compare-content').textContent = error.message;
+      }
+    }],
+  ]);
+
+  for (const [name, show] of presets) {
+    const hash = '#' + name;
+    document.getElementById('demo-' + name).onclick = () => {
+      if (location.hash === hash) show();
+      else location.hash = hash;
+    };
+  }
+
+  function showLinkedPreset() {
+    const show = presets.get(location.hash.slice(1));
+    if (show) show();
+    else if (pagesDemo) presets.get('recommend')();
+  }
+
+  window.addEventListener('hashchange', showLinkedPreset);
+  showLinkedPreset();
 }
 </script>
 
