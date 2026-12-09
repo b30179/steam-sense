@@ -335,11 +335,13 @@ footer { text-align: center; color: #444; margin-top: 48px; padding: 24px; borde
 
 <!-- ===== 核心 JS ===== -->
 <script>
-const demoMode = location.protocol === 'file:' || new URLSearchParams(location.search).get('demo') === '1';
+const pagesDemo = location.hostname.endsWith('.github.io');
+const staticDemo = pagesDemo || location.protocol === 'file:';
+const demoMode = staticDemo || new URLSearchParams(location.search).get('demo') === '1';
 let demoReady;
 if (demoMode) {
   const script = document.createElement('script');
-  script.src = location.protocol === 'file:' ? './demo-data.js' : '/static/demo-data.js';
+  script.src = staticDemo ? './demo-data.js' : '/static/demo-data.js';
   demoReady = new Promise((resolve, reject) => {
     script.onload = () => resolve(steamSenseDemo);
     script.onerror = () => reject(new Error('无法读取离线样例，请完整下载仓库后打开首页'));
@@ -570,6 +572,7 @@ if (demoMode) {
       document.getElementById('compare-content').textContent = error.message;
     }
   };
+  if (pagesDemo) document.getElementById('demo-recommend').click();
 }
 </script>
 

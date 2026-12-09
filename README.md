@@ -2,7 +2,7 @@
 
 输入自然语言偏好，查看游戏推荐、单款分析和两款对比。实时模式使用 Steam 数据，模型负责提取评论维度、整理偏好并解释推荐理由。
 
-[离线体验](#离线体验) · [界面展示](#界面展示) · [实时运行](#实时运行) · [实现与测试](#实现与测试)
+[在线体验](https://b30179.github.io/steam-sense/) · [离线体验](#离线体验) · [界面展示](#界面展示) · [实时运行](#实时运行) · [实现与测试](#实现与测试)
 
 [![SteamSense 离线演示，参考作品和候选分开](docs/showcase/offline-recommendation.png)](docs/showcase/offline-recommendation.png)
 
