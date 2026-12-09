@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""steam_api.py 单元测试 — 使用真实 Steam API 验证"""
+"""steam_api.py 测试 — 本地响应示例及 Steam API 连通检查"""
 
 import sys
 import os
@@ -80,15 +80,24 @@ def test_get_reviews():
         assert isinstance(r.get("voted_up"), bool)
 
 
-def test_get_review_summary():
-    """测试评论摘要"""
+def test_get_review_summary(monkeypatch):
+    """固定 Steam 响应，验证评论摘要的字段映射。"""
+    from unittest.mock import Mock
+
     api = SteamAPI()
-    summary = api.get_review_summary(TEST_APPID_FREE)
-    assert "total" in summary
-    assert "positive" in summary
-    assert "negative" in summary
-    assert summary["total"] > 0
-    assert summary["positive"] + summary["negative"] <= summary["total"]
+    response = Mock(status_code=200)
+    response.json.return_value = {
+        "query_summary": {
+            "total_reviews": 25, "total_positive": 20, "total_negative": 5
+        }
+    }
+    request = Mock(return_value=response)
+    monkeypatch.setattr(api._store_session, "get", request)
+
+    assert api.get_review_summary(TEST_APPID_FREE) == {
+        "total": 25, "positive": 20, "negative": 5
+    }
+    assert request.call_args.kwargs["params"]["language"] == "schinese"
 
 
 def test_invalid_appid():

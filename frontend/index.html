@@ -251,12 +251,20 @@ footer { text-align: center; color: #444; margin-top: 48px; padding: 24px; borde
 <body>
 
 <div class="container">
+<div id="demo-banner" class="card" hidden>
+  <p class="rec-score">离线演示 · 固定样例数据 · 无需登录或 API Key</p>
+  <div class="pref-tags">
+    <button class="tab-btn" type="button" id="demo-recommend">看推荐样例</button>
+    <button class="tab-btn" type="button" id="demo-analyze">看单游戏分析</button>
+    <button class="tab-btn" type="button" id="demo-compare">看双游戏对比</button>
+  </div>
+</div>
 
 <!-- ===== Tab 导航 ===== -->
 <nav class="tab-nav">
-  <button class="tab-btn active" onclick="switchTab('analyze')">🔍 单游戏分析</button>
-  <button class="tab-btn" onclick="switchTab('recommend')">🤖 AI 推荐</button>
-  <button class="tab-btn" onclick="switchTab('compare')">⚔️ 对比 PK</button>
+  <button class="tab-btn active" data-tab="analyze" onclick="switchTab('analyze')">🔍 单游戏分析</button>
+  <button class="tab-btn" data-tab="recommend" onclick="switchTab('recommend')">🤖 AI 推荐</button>
+  <button class="tab-btn" data-tab="compare" onclick="switchTab('compare')">⚔️ 对比 PK</button>
 </nav>
 
 <!-- ================================================================ -->
@@ -321,20 +329,34 @@ footer { text-align: center; color: #444; margin-top: 48px; padding: 24px; borde
 </div>
 
 <div id="global-tooltip" style="display:none;position:fixed;z-index:99999;width:340px;background:#1a1a2e;border:1px solid rgba(167,139,250,0.4);border-radius:12px;padding:16px;box-shadow:0 8px 40px rgba(0,0,0,0.6);pointer-events:none"></div>
-<footer>🚀 SteamSense · 数据来源 Steam 公开 API · 无 Key 调用 · Made with ❤️</footer>
+<footer id="mode-footer">SteamSense · Steam 公开数据与 AI 分析</footer>
 
 </div><!-- /container -->
 
 <!-- ===== 核心 JS ===== -->
 <script>
-const API = '';  // 同源 API
+const demoMode = location.protocol === 'file:' || new URLSearchParams(location.search).get('demo') === '1';
+let demoReady;
+if (demoMode) {
+  const script = document.createElement('script');
+  script.src = location.protocol === 'file:' ? './demo-data.js' : '/static/demo-data.js';
+  demoReady = new Promise((resolve, reject) => {
+    script.onload = () => resolve(steamSenseDemo);
+    script.onerror = () => reject(new Error('无法读取离线样例，请完整下载仓库后打开首页'));
+    document.head.append(script);
+  });
+}
+
+async function requestSteam(path, options) {
+  return demoMode ? (await demoReady).request(path) : fetch(path, options);
+}
 
 // ===================== Tab 切换 =====================
 function switchTab(name) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('panel-' + name).classList.add('active');
-  event.target.classList.add('active');
+  document.querySelector('[data-tab="' + name + '"]').classList.add('active');
 }
 
 // ===================== 搜索相关 =====================
@@ -351,7 +373,7 @@ async function searchGames(q, resultDivId, callback) {
   div.style.display = 'block';
   div.innerHTML = '<div class="loading"><div class="spinner"></div>搜索中...</div>';
   try {
-    const res = await fetch(API + '/api/search?q=' + encodeURIComponent(q));
+    const res = await requestSteam('/api/search?q=' + encodeURIComponent(q));
     const data = await res.json();
     if (!data || data.length === 0) {
       div.innerHTML = '<div style="padding:12px;color:#888">未找到游戏</div>';
@@ -390,7 +412,7 @@ async function analyzeGame(appid) {
   content.innerHTML = '<div class="loading"><div class="spinner"></div>正在获取 Steam 数据 + 评论分析...</div>';
 
   try {
-    const res = await fetch(API + '/api/report?appid=' + appid);
+    const res = await requestSteam('/api/report?appid=' + appid);
     if (!res.ok) throw new Error('分析失败: ' + res.status);
     const html = await res.text();
     content.innerHTML = html;
@@ -411,7 +433,7 @@ async function doRecommend() {
   document.getElementById('rec-results').innerHTML = '<div class="loading"><div class="spinner"></div>AI 正在分析你的偏好并搜索匹配游戏...</div>';
 
   try {
-    const res = await fetch(API + '/api/recommend', {
+    const res = await requestSteam('/api/recommend', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({description: desc})
@@ -509,7 +531,7 @@ async function doCompare() {
   content.innerHTML = '<div class="loading"><div class="spinner"></div>正在对比分析两款游戏...</div>';
 
   try {
-    const res = await fetch(API + '/api/compare-report?appid1=' + selA + '&appid2=' + selB);
+    const res = await requestSteam('/api/compare-report?appid1=' + selA + '&appid2=' + selB);
     if (!res.ok) throw new Error('对比失败: ' + res.status);
     const html = await res.text();
     content.innerHTML = html;
@@ -518,6 +540,36 @@ async function doCompare() {
   } catch(e) {
     content.innerHTML = '<div class="card" style="color:#f87171">对比失败: ' + e.message + '</div>';
   }
+}
+
+if (demoMode) {
+  document.getElementById('demo-banner').hidden = false;
+  document.getElementById('mode-footer').textContent = 'SteamSense · 离线示例数据';
+  document.getElementById('demo-recommend').onclick = () => {
+    switchTab('recommend');
+    document.getElementById('rec-input').value = '找一款类似 P5R 的剧情 JRPG';
+    doRecommend();
+  };
+  document.getElementById('demo-analyze').onclick = async () => {
+    switchTab('analyze');
+    try {
+      const game = (await demoReady).games[1];
+      selectGame(game.appid, game.name, '');
+    } catch (error) {
+      document.getElementById('analyze-content').textContent = error.message;
+    }
+  };
+  document.getElementById('demo-compare').onclick = async () => {
+    switchTab('compare');
+    try {
+      const [, first, second] = (await demoReady).games;
+      pickA(first.appid, first.name);
+      pickB(second.appid, second.name);
+      doCompare();
+    } catch (error) {
+      document.getElementById('compare-content').textContent = error.message;
+    }
+  };
 }
 </script>
 
